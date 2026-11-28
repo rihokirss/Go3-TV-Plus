@@ -182,13 +182,15 @@ class TvViewModel(
     private var manuallyTimeShifted = false
     private var previousChannelId: String? = null
     private var tuneGeneration = 0L
-    private var lastGuideRefreshAt: Instant? = null
     private var scheduledProgramActions: Map<String, ScheduledProgramAction> = emptyMap()
     private val shownReminderIds = mutableSetOf<String>()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val tuneMutex = Mutex()
     init {
         tvPlayer.setListener(this)
+        viewModelScope.launch {
+            repository.guideState.collect { guide -> mutableState.update { it.copy(guideLoad = guide) } }
+        }
         mutableState.update { it.copy(autoplayNext = catalog.state.value.autoplay) }
         catalog.onPlay = ::playCatalog
         catalog.onTv = {
@@ -287,7 +289,7 @@ class TvViewModel(
                     .map(ChannelPreference::channelId).filterTo(mutableSetOf()) { it in availableIds }
                 mutableState.update {
                     val selectedChannelId = it.visibleChannels.getOrNull(it.guideChannelIndex)?.id
-                    val selectedProgram = it.programsFor(selectedChannelId).getOrNull(it.guideProgramIndex)
+                    val selectedProgram = it.selectedScheduleProgram
                     val updated = it.copy(
                         channels = channels,
                         favoriteChannelIds = favoriteIds,
@@ -318,7 +320,7 @@ class TvViewModel(
                     if (latest.overlay != Overlay.GUIDE) return@update updated
                     val channels = latest.visibleChannels
                     val channelId = channels.getOrNull(latest.guideChannelIndex)?.id
-                    val previouslySelected = channelId?.let { latest.programsByChannel[it] }?.getOrNull(latest.guideProgramIndex)
+                    val previouslySelected = latest.selectedScheduleProgram
                     val preservedIndex = previouslySelected?.let { selected ->
                         indexedPrograms[channelId].orEmpty().indexOfFirst { candidate ->
                             candidate.id == selected.id || candidate.sameScheduleSlot(selected)
@@ -430,7 +432,6 @@ class TvViewModel(
     private suspend fun refreshPackage(profileId: String, errorsOnlyWhenEmpty: Boolean = false) {
         try {
             repository.refresh(profileId)
-            lastGuideRefreshAt = Instant.now()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -442,10 +443,11 @@ class TvViewModel(
     private suspend fun refreshGuideIfStale() {
         val profileId = snapshot.selectedProfileId ?: return
         if (wasBackgrounded || snapshot.channels.isEmpty()) return
-        val last = lastGuideRefreshAt
-        if (last != null && Duration.between(last, Instant.now()) < GUIDE_REFRESH_INTERVAL) return
+        val guide = repository.guideState.value
+        if (guide.loading) return
+        val last = guide.lastCompletedAt
+        if (guide.failure == null && last != null && Duration.between(last, Instant.now()) < GUIDE_REFRESH_INTERVAL) return
         runCatching { repository.refreshPrograms(profileId) }
-            .onSuccess { lastGuideRefreshAt = Instant.now() }
             .onFailure { if (it is Go3Failure.Authentication) showError(it) }
     }
 
@@ -1089,6 +1091,9 @@ class TvViewModel(
             guideWindowStart = ProgramWindow.guideWindowStart(now, ZoneId.systemDefault()),
             error = null,
         )
+        if (snapshot.overlay == Overlay.GUIDE && repository.guideState.value.failure != null) {
+            viewModelScope.launch { refreshGuideIfStale() }
+        }
     }
 
     private fun guideProgramIndexAt(

@@ -56,8 +56,8 @@ interface TvDao {
     @Query("SELECT COUNT(*) FROM programs")
     suspend fun countPrograms(): Int
 
-    @Query("SELECT COUNT(*) FROM programs WHERE epgProvider IS NOT NULL")
-    suspend fun countProgramsWithIdentityMetadata(): Int
+    @Query("SELECT COUNT(DISTINCT startsAtEpochMs / 86400000) FROM programs WHERE startsAtEpochMs >= :fromMs AND startsAtEpochMs < :untilMs AND epgProvider IS NOT NULL")
+    suspend fun countProgramDaysWithIdentityMetadata(fromMs: Long, untilMs: Long): Int
 
     @Query("SELECT * FROM programs WHERE secondaryId IN (:identities) AND endsAtEpochMs <= :nowMs")
     suspend fun recordingsWithIdentities(identities: List<String>, nowMs: Long): List<ProgramEntity>

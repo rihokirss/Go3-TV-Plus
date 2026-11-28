@@ -92,6 +92,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import ee.local.go3tvplus.domain.Channel
+import ee.local.go3tvplus.data.GuidePhase
 import ee.local.go3tvplus.domain.DailyWeather
 import ee.local.go3tvplus.domain.ForecastSlots
 import ee.local.go3tvplus.domain.HourlyWeather
@@ -662,7 +663,7 @@ private fun ChannelRail(state: TvUiState) {
 }
 
 @Composable
-private fun GuideOverlay(state: TvUiState) {
+internal fun GuideOverlay(state: TvUiState) {
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -672,8 +673,7 @@ private fun GuideOverlay(state: TvUiState) {
     }
     val guideChannels = state.visibleChannels
     val selectedChannel = guideChannels.getOrNull(state.guideChannelIndex)
-    val selectedPrograms = state.programsFor(selectedChannel?.id)
-    val selectedProgram = selectedPrograms.getOrNull(state.guideProgramIndex)
+    val selectedProgram = state.selectedScheduleProgram
     val anchor = state.guideAnchor ?: now
     val windowStart = state.guideWindowStart
         ?: ProgramWindow.guideWindowStart(anchor, ZoneId.systemDefault())
@@ -702,14 +702,23 @@ private fun GuideOverlay(state: TvUiState) {
                     GuideDayBadge(anchor, now)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        selectedChannel?.name.orEmpty(),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            selectedChannel?.name.orEmpty(),
+                            modifier = Modifier.weight(1f),
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (state.guideLoad.loading) {
+                            Text(
+                                if (state.guideLoad.phase == GuidePhase.TODAY) "Laadin telekava…" else "Laadin teisi päevi…",
+                                color = Go3Colors.TextHint, fontSize = 12.sp,
+                            )
+                        }
+                    }
                     KeyHintRow("◀▶" to "aeg", "▲▼" to "kanal", "OK" to "vaata • hoia: lemmikud")
                 }
             }
@@ -794,7 +803,15 @@ private fun GuideOverlay(state: TvUiState) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (selectedProgram == null) {
-                    Text("Selle kanali saatekava puudub", color = Go3Colors.TextHint, fontSize = 16.sp)
+                    Text(
+                        when {
+                            state.guideLoad.loading -> if (state.guideLoad.covers(windowStart, windowEnd)) "Värskendan telekava…" else "Laadin telekava…"
+                            state.guideLoad.phase == GuidePhase.NOT_STARTED -> "Telekava pole veel laaditud"
+                            state.guideLoad.phase == GuidePhase.FAILED -> "Telekava laadimine ebaõnnestus. Proovi mõne aja pärast uuesti."
+                            else -> "Valitud ajavahemikus saatekava puudub"
+                        },
+                        color = Go3Colors.TextHint, fontSize = 16.sp,
+                    )
                 } else {
                     Column(Modifier.width(112.dp)) {
                         Text("${formatTime(selectedProgram.startsAt)}–${formatTime(selectedProgram.endsAt)}", color = Go3Colors.Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)

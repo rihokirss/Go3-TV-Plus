@@ -23,6 +23,7 @@ Mitteametlik Android TV klient kiireks ja puldisõbralikuks Go3 telekanalite, fi
 
 - viimati vaadatud kanal avaneb automaatselt;
 - läbipaistev ja tihe EPG töötab mängiva video peal;
+- telekava kuvab esmalt tänased saated ning laadib ülejäänud päevad taustal; laadimise olek on ekraanil nähtav;
 - otse-TV ja Go3 pakutav järelvaatamine;
 - eraldi filmide ja seriaalide kataloog, otsing, hooajad ja osad, Go3 profiiliga sünkroonitav vaatamisjärg ning kohalik nimekiri;
 - Go3 enda järjestusega populaarseimate filmide rida ja „Vaata kõiki” vaade;
@@ -81,7 +82,7 @@ Luba teleris arendaja valikud ja Wireless debugging, ühenda arvuti teleriga nin
 
 ```bash
 adb connect TELERI_IP:ADB_PORT
-adb install -r Go3-Air-0.5.1.apk
+adb install -r Go3-Air-0.5.4.apk
 ```
 
 `-r` uuendab olemasolevat rakendust ja jätab sidumise ning seaded alles. Kui Android kuvab `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, on sama paketiga rakendus allkirjastatud teise võtmega. Vana rakenduse eemaldamine lahendab konflikti, kuid kustutab selle kohalikud seaded ja konto sidumise.

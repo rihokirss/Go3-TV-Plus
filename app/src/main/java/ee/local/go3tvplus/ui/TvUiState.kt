@@ -1,6 +1,8 @@
 package ee.local.go3tvplus.ui
 
 import ee.local.go3tvplus.domain.Channel
+import ee.local.go3tvplus.data.GuideLoadState
+import ee.local.go3tvplus.domain.ProgramWindow
 import ee.local.go3tvplus.domain.DEFAULT_MURASTE_STOP
 import ee.local.go3tvplus.domain.DEFAULT_WEATHER_LOCATION
 import ee.local.go3tvplus.domain.DeviceAuthState
@@ -195,6 +197,7 @@ data class TvUiState(
     val vodItem: ee.local.go3tvplus.catalog.CatalogTitle? = null,
     val seek: SeekState = SeekState(),
     val loading: Boolean = false,
+    val guideLoad: GuideLoadState = GuideLoadState(),
     val videoVisible: Boolean = false,
     val error: String? = null,
     val errorActionIndex: Int = 0,
@@ -206,6 +209,7 @@ data class TvUiState(
     val selectedScheduleProgram: Program?
         get() = when (overlay) {
             Overlay.GUIDE -> programsFor(visibleChannels.getOrNull(guideChannelIndex)?.id).getOrNull(guideProgramIndex)
+                ?.takeIf { program -> guideWindowStart?.let { from -> ProgramWindow.overlaps(program, from, from.plus(ProgramWindow.GUIDE_WINDOW_DURATION)) } ?: true }
             Overlay.TONIGHT -> tonight.entries.getOrNull(tonight.index)?.program
             else -> null
         }
