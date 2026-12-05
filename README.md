@@ -183,8 +183,8 @@ Paigaldamine, taastamine, turvapiirangud ja tehniline taust on kirjas
 
 Laadi uuem APK Releases-lehelt ja paigalda see vana peale. Rakendus asendatakse ning konto sidumine, lemmikud, kanalinumbrid ja muud eelistused jäävad alles, kui paketitunnus ja allkiri ühtivad.
 
-Alates versioonist 0.4.37 kontrollib rakendus käivitamisel kuni kord ööpäevas
-GitHubi uusimat stabiilset väljalaset. Uue versiooni teates saab valida
+Rakendus kontrollib käivitamisel kuni kord ööpäevas GitHubi uusimat stabiilset
+väljalaset. Uue versiooni teates saab valida
 **Uuenda** või **Hiljem**. Käsitsi saab kontrollida menüüst
 **Seaded → Rakenduse uuendused**. Kontrolli ebaõnnestumine ei sega vaatamist.
 
@@ -193,8 +193,10 @@ versiooni ja allkirja. Esimesel korral tuleb Androidi seadetes lubada Go3 Airil
 tundmatute rakenduste paigaldamine. Android küsib paigaldusele kinnitust;
 paigaldamise ajaks peatub taasesitus. Konto sidumine ja seaded jäävad alles.
 
-Versioonilt 0.4.36 või vanemalt tuleb uuendajaga APK üks kord käsitsi
-paigaldada. Edaspidi saab uuendada rakenduse seest. Play Store'i versiooni pole.
+Kui rakenduses uuendamise võimalus puudub, paigalda uus APK üks kord käsitsi.
+Edaspidi saab uuendada rakenduse seest. Play Store'i versiooni pole.
+
+Versioonide muudatuste logi on [GitHubi reliiside juures](https://github.com/rihokirss/Go3-TV-Plus/releases).
 
 ## Teadaolevad piirangud
 
