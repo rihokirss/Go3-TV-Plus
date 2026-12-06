@@ -75,6 +75,35 @@ adb -s <TCL_IP>:5555 install -r \
   tclredirect/build/outputs/apk/release/tclredirect-release.apk
 ```
 
+### Yamaha R-N301 with Sony BRAVIA
+
+The BRAVIA ATV3 4K helper can control a Yamaha R-N301 on the same local network.
+Build it for the intended TV by naming the TV as shown in Android's device
+settings. Ordinary builds omit the Yamaha setup. The helper also checks this
+name and model before starting Yamaha control.
+
+```bash
+./gradlew :tclredirect:assembleRelease -Pgo3YamahaTvName="TV device name"
+```
+
+In **Go3 Air nupusuunaja**, use **Yamaha juhtimine väljas** to enter the
+receiver's local IPv4 address and enable the feature. Enable **Net Standby** on
+the receiver and **Go3 Air Netflixi nupusuunaja** in Android's accessibility
+settings. Keep the optical audio cable connected. The TV sends commands directly
+to the receiver. Select **Audio system** under the TV's speaker settings to
+hear the Yamaha alone. In this mode the helper reads the Sony volume and mute
+state because the TV stops sending audio change notifications.
+
+The helper selects **Optical** when the TV turns on. The Sony remote changes
+the current Yamaha level by the same number of steps and controls mute while
+Optical is selected. On TV standby the helper restores the prior input
+and leaves the receiver on if that source was running when the TV turned on.
+If the receiver was in standby, the helper restores the input and then puts it
+back in standby. A source chosen manually during viewing takes precedence.
+Restoring **NET RADIO** selects that input. Yamaha opens its station menu.
+
+### TCL setup
+
 Open **Go3 Air nupusuunaja**, choose **Seo ADB ja käivita**, and approve the
 Android ADB dialog with **Always allow** selected. This is the helper's own key,
 not the computer's key. Network ADB must remain enabled on the TCL.

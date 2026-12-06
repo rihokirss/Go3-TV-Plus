@@ -1,16 +1,19 @@
 package ee.local.go3tvplus.tclredirect
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.provider.Settings
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.concurrent.Executors
@@ -20,6 +23,7 @@ class SetupActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var startButton: Button
     private lateinit var restoreButton: Button
+    private lateinit var yamahaButton: Button
     private val profile by lazy { RedirectProfile.current() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,6 +115,16 @@ class SetupActivity : Activity() {
                 marginStart = dp(16)
             },
         )
+        if (YamahaSettings.supportsDevice(this)) {
+            yamahaButton = actionButton("").apply { setOnClickListener { configureYamaha() } }
+            updateYamahaButton()
+            buttons.addView(
+                yamahaButton,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(58)).apply {
+                    marginStart = dp(16)
+                },
+            )
+        }
         root.addView(
             buttons,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -118,6 +132,50 @@ class SetupActivity : Activity() {
             },
         )
         return root
+    }
+
+    private fun updateYamahaButton() {
+        yamahaButton.setText(
+            if (YamahaSettings.host(this) == null) R.string.yamaha_disabled else R.string.yamaha_enabled,
+        )
+    }
+
+    private fun configureYamaha() {
+        val preferences = YamahaSettings.preferences(this)
+        val input = EditText(this).apply {
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setHint(R.string.yamaha_ip_hint)
+            setText(preferences.getString(YamahaSettings.HOST, ""))
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), 0, dp(24), 0)
+            addView(TextView(context).apply { setText(R.string.yamaha_instructions) })
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.yamaha_title)
+            .setView(fields)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.yamaha_disable) { _, _ ->
+                preferences.edit().putBoolean(YamahaSettings.ENABLED, false).apply()
+                updateYamahaButton()
+            }
+            .setPositiveButton(R.string.yamaha_enable, null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val host = input.text.toString().trim()
+            if (!YamahaSettings.isPrivateIpv4(host)) {
+                input.error = getString(R.string.yamaha_invalid_ip)
+                return@setOnClickListener
+            }
+            preferences.edit().putString(YamahaSettings.HOST, host)
+                .putBoolean(YamahaSettings.ENABLED, true).apply()
+            updateYamahaButton()
+            dialog.dismiss()
+        }
     }
 
     private fun actionButton(label: String): Button = Button(this).apply {

@@ -13,4 +13,12 @@
     <string name="action_restore">Taasta %1$s nupp</string>
     <string name="accessibility_service_label">Go3 Air Netflixi nupusuunaja</string>
     <string name="accessibility_service_description">Suunab Sony või Chromecasti puldi Netflixi nupu Go3 Airi rakendusse. Algse käitumise taastamiseks lülita teenus välja.</string>
+    <string name="yamaha_title">Yamaha R-N301 juhtimine</string>
+    <string name="yamaha_disabled">Yamaha juhtimine väljas</string>
+    <string name="yamaha_enabled">Yamaha juhtimine sees</string>
+    <string name="yamaha_instructions">Sisesta Yamaha kohalik IP-aadress. Yamahal peab olema lubatud Net Standby ja teleris Go3 Air nupusuunaja juurdepääsetavuse teenus.</string>
+    <string name="yamaha_ip_hint">Yamaha IP-aadress</string>
+    <string name="yamaha_invalid_ip">Sisesta kohalik IPv4-aadress.</string>
+    <string name="yamaha_enable">Salvesta ja luba</string>
+    <string name="yamaha_disable">Lülita välja</string>
 </resources>

@@ -4,18 +4,44 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 class SonyButtonAccessibilityService : AccessibilityService() {
+    private var yamahaPreferences: SharedPreferences? = null
+    private var yamaha: YamahaBridge? = null
+    private val yamahaSettingsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        updateYamahaBridge()
+    }
+
     override fun onServiceConnected() {
         serviceInfo = serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         }
+        if (YamahaSettings.supportsDevice(this) && yamahaPreferences == null) {
+            yamahaPreferences = YamahaSettings.preferences(this).also {
+                it.registerOnSharedPreferenceChangeListener(yamahaSettingsChanged)
+            }
+            updateYamahaBridge()
+        }
         Log.i(TAG, "Netflix button filter connected")
+    }
+
+    private fun updateYamahaBridge() {
+        val host = YamahaSettings.host(this)
+        if (host == yamaha?.host) return
+        yamaha?.close()
+        yamaha = host?.let { YamahaBridge(this, it).also(YamahaBridge::start) }
+    }
+
+    override fun onDestroy() {
+        yamahaPreferences?.unregisterOnSharedPreferenceChangeListener(yamahaSettingsChanged)
+        yamaha?.close()
+        super.onDestroy()
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {

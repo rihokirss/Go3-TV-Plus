@@ -2,16 +2,24 @@ plugins {
     id("com.android.application")
 }
 
+val yamahaTvName = providers.gradleProperty("go3YamahaTvName").orElse("").get()
+
 android {
     namespace = "ee.local.go3tvplus.tclredirect"
     compileSdk = 37
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = "ee.local.go3tvplus.tclredirect"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1-preview"
+        versionCode = 5
+        versionName = "1.3.0"
+        val escapedTvName = yamahaTvName.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "YAMAHA_TV_NAME", "\"$escapedTvName\"")
+        manifestPlaceholders["yamahaCleartext"] = yamahaTvName.isNotBlank()
     }
 
     buildTypes {
