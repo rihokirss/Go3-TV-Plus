@@ -15,8 +15,8 @@ android {
         applicationId = "ee.local.go3tvplus.tclredirect"
         minSdk = 28
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
         val escapedTvName = yamahaTvName.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "YAMAHA_TV_NAME", "\"$escapedTvName\"")
         manifestPlaceholders["yamahaCleartext"] = yamahaTvName.isNotBlank()

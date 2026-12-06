@@ -17,8 +17,9 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-internal class YamahaBridge(private val context: Context, val host: String) : Closeable {
-    private val yamaha = YamahaClient(host)
+internal class YamahaBridge(private val context: Context, selection: YamahaSettings.Selection) : Closeable {
+    val pairing = selection.pairing
+    private val receiver = YamahaConnection(context, selection)
     private val sony = SonyAudioClient()
     private val powerManager = context.getSystemService(PowerManager::class.java)
     private val commands = Executors.newSingleThreadScheduledExecutor()
@@ -55,6 +56,15 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
             context.registerReceiver(screenEvents, filter)
         }
         listener.start()
+        commands.scheduleWithFixedDelay({
+            if (!closed && target?.on == true && powerManager.isInteractive) {
+                try {
+                    receiver.resolve()
+                } catch (error: IOException) {
+                    Log.d(TAG, "Waiting for paired Yamaha: ${error.message}")
+                }
+            }
+        }, 20, 30, TimeUnit.SECONDS)
     }
 
     override fun close() {
@@ -183,7 +193,10 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
             commands.execute {
                 try {
                     if (isCurrent(next)) {
-                        if (on) wakeReceiver(next, firstReading) else standbyReceiver(next)
+                        val yamaha = receiver.resolve()
+                        if (isCurrent(next)) {
+                            if (on) wakeReceiver(yamaha, next, firstReading) else standbyReceiver(yamaha, next)
+                        }
                     }
                 } catch (error: Exception) {
                     if (!closed) Log.w(TAG, "Yamaha power change failed", error)
@@ -196,7 +209,7 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
 
     private fun isCurrent(change: PowerTarget) = !closed && target === change
 
-    private fun wakeReceiver(change: PowerTarget, firstReading: Boolean) {
+    private fun wakeReceiver(yamaha: YamahaClient, change: PowerTarget, firstReading: Boolean) {
         var status = yamaha.status()
         if (!isCurrent(change) || firstReading && status.on) return
         if (status.input != OPTICAL) previousYamahaStatus = status
@@ -228,7 +241,7 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
         throw IOException("Yamaha did not switch to Optical")
     }
 
-    private fun standbyReceiver(change: PowerTarget) {
+    private fun standbyReceiver(yamaha: YamahaClient, change: PowerTarget) {
         val status = yamaha.status()
         if (!isCurrent(change)) return
         val previous = previousYamahaStatus
@@ -238,7 +251,7 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
         if (!status.on || (status.input != OPTICAL && !wakingReceiver)) return
         try {
             if (previous != null && previous.input != status.input && isCurrent(change)) {
-                restoreInput(change, previous)
+                restoreInput(yamaha, change, previous)
             }
         } finally {
             if (isCurrent(change) && previous?.on != true && yamaha.power(false)) {
@@ -247,7 +260,7 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
         }
     }
 
-    private fun restoreInput(change: PowerTarget, previous: YamahaClient.Status) {
+    private fun restoreInput(yamaha: YamahaClient, change: PowerTarget, previous: YamahaClient.Status) {
         val deadline = SystemClock.elapsedRealtime() + 1800
         var accepted = false
         do {
@@ -329,6 +342,8 @@ internal class YamahaBridge(private val context: Context, val host: String) : Cl
         }
         if (!change.on || !isCurrent(change) || delta == 0 && mute == null) return
         try {
+            val yamaha = receiver.resolve()
+            if (!isCurrent(change)) return
             val status = yamaha.status()
             if (!isCurrent(change) || !status.on || status.input != OPTICAL) return
             val volume = status.volume

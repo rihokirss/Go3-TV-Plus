@@ -86,8 +86,12 @@ name and model before starting Yamaha control.
 ./gradlew :tclredirect:assembleRelease -Pgo3YamahaTvName="TV device name"
 ```
 
-In **Go3 Air nupusuunaja**, use **Yamaha juhtimine väljas** to enter the
-receiver's local IPv4 address and enable the feature. Enable **Net Standby** on
+In **Go3 Air nupusuunaja**, open **Yamaha juhtimine väljas**, select **Leia Yamaha**
+and choose the receiver. You can also enter its local IPv4 address. The helper
+saves the receiver's serial number and uses SSDP on the local subnet to find
+that receiver again and update its address after a DHCP change. An existing IP
+setup is paired automatically if the receiver responds at the saved address.
+Enable **Net Standby** on
 the receiver and **Go3 Air Netflixi nupusuunaja** in Android's accessibility
 settings. Keep the optical audio cable connected. The TV sends commands directly
 to the receiver. Select **Audio system** under the TV's speaker settings to

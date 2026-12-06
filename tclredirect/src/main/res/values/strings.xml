@@ -16,9 +16,16 @@
     <string name="yamaha_title">Yamaha R-N301 juhtimine</string>
     <string name="yamaha_disabled">Yamaha juhtimine väljas</string>
     <string name="yamaha_enabled">Yamaha juhtimine sees</string>
-    <string name="yamaha_instructions">Sisesta Yamaha kohalik IP-aadress. Yamahal peab olema lubatud Net Standby ja teleris Go3 Air nupusuunaja juurdepääsetavuse teenus.</string>
+    <string name="yamaha_instructions">Leia Yamaha koduvõrgust või sisesta selle IP-aadress. Yamahal peab olema lubatud Net Standby ja teleris Go3 Air nupusuunaja juurdepääsetavuse teenus.</string>
     <string name="yamaha_ip_hint">Yamaha IP-aadress</string>
     <string name="yamaha_invalid_ip">Sisesta kohalik IPv4-aadress.</string>
     <string name="yamaha_enable">Salvesta ja luba</string>
     <string name="yamaha_disable">Lülita välja</string>
+    <string name="yamaha_find">Leia Yamaha</string>
+    <string name="yamaha_searching">Otsin koduvõrgust Yamaha R-N301 ressiivereid…</string>
+    <string name="yamaha_search_empty">Koduvõrgust ei leitud ühtki Yamaha R-N301 ressiiverit. Kontrolli ühendust või sisesta IP-aadress käsitsi.</string>
+    <string name="yamaha_choose">Vali Yamaha</string>
+    <string name="yamaha_found_label">%1$s (%2$s)</string>
+    <string name="yamaha_checking">Kontrollin ressiiverit…</string>
+    <string name="yamaha_not_found">Sellel aadressil ei vasta Yamaha R-N301. Kontrolli aadressi või kasuta otsingut.</string>
 </resources>

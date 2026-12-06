@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 
 internal class YamahaClient(host: String) {
     init {
@@ -15,6 +16,15 @@ internal class YamahaClient(host: String) {
     private val endpoint = URL("http://$host/YamahaRemoteControl/ctrl")
 
     data class Status(val on: Boolean, val input: String, val volume: Int?, val muted: Boolean?)
+
+    fun serial(): String {
+        val info = request("GET", "<System><Config>GetParam</Config></System>")
+        val serial = info.serial
+        if (info.code != "0" || info.model != "R-N301" || serial.isNullOrBlank()) {
+            throw IOException("The address did not identify a Yamaha R-N301")
+        }
+        return serial
+    }
 
     fun status(): Status {
         val response = request("GET", "<Main_Zone><Basic_Status>GetParam</Basic_Status></Main_Zone>")
@@ -63,6 +73,8 @@ internal class YamahaClient(host: String) {
         var input: String? = null,
         var volume: Int? = null,
         var mute: String? = null,
+        var model: String? = null,
+        var serial: String? = null,
     )
 
     private fun request(command: String, body: String): Response {
@@ -98,6 +110,8 @@ internal class YamahaClient(host: String) {
                             INPUT_PATH -> response.input = parser.text.trim()
                             VOLUME_PATH -> response.volume = parser.text.trim().toIntOrNull()
                             MUTE_PATH -> response.mute = parser.text.trim()
+                            MODEL_PATH -> response.model = parser.text.trim()
+                            SERIAL_PATH -> response.serial = parser.text.trim()
                         }
                     }
                     parser.next()
@@ -105,6 +119,8 @@ internal class YamahaClient(host: String) {
             }
             if (response.code == null) throw IOException("Invalid Yamaha response")
             return response
+        } catch (error: XmlPullParserException) {
+            throw IOException("Invalid Yamaha XML", error)
         } finally {
             connection.disconnect()
         }
@@ -118,5 +134,7 @@ internal class YamahaClient(host: String) {
         val INPUT_PATH = BASIC_STATUS + listOf("Input", "Input_Sel")
         val VOLUME_PATH = BASIC_STATUS + listOf("Volume", "Lvl", "Val")
         val MUTE_PATH = BASIC_STATUS + listOf("Volume", "Mute")
+        val MODEL_PATH = listOf("YAMAHA_AV", "System", "Config", "Model_Name")
+        val SERIAL_PATH = listOf("YAMAHA_AV", "System", "Config", "System_ID")
     }
 }

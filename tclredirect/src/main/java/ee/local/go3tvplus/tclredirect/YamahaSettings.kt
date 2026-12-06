@@ -8,6 +8,10 @@ import android.provider.Settings
 internal object YamahaSettings {
     const val HOST = "host"
     const val ENABLED = "enabled"
+    const val PAIRING = "pairing"
+    private const val SERIAL = "serial"
+
+    data class Selection(val host: String, val serial: String?, val pairing: Int)
 
     fun preferences(context: Context): SharedPreferences =
         context.getSharedPreferences("yamaha_bridge", Context.MODE_PRIVATE)
@@ -18,11 +22,33 @@ internal object YamahaSettings {
             tvName == Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
     }
 
-    fun host(context: Context): String? {
+    @Synchronized
+    fun selection(context: Context): Selection? {
         if (!supportsDevice(context)) return null
         val preferences = preferences(context)
         if (!preferences.getBoolean(ENABLED, false)) return null
-        return preferences.getString(HOST, null)?.takeIf(::isPrivateIpv4)
+        val host = preferences.getString(HOST, null)?.takeIf(::isPrivateIpv4) ?: return null
+        return Selection(host, preferences.getString(SERIAL, null), preferences.getInt(PAIRING, 0))
+    }
+
+    @Synchronized
+    fun pair(context: Context, receiver: YamahaDiscovery.Receiver) {
+        val preferences = preferences(context)
+        preferences.edit().putString(HOST, receiver.host).putString(SERIAL, receiver.serial)
+            .putBoolean(ENABLED, true).putInt(PAIRING, preferences.getInt(PAIRING, 0) + 1).apply()
+    }
+
+    @Synchronized
+    fun disable(context: Context) {
+        preferences(context).edit().putBoolean(ENABLED, false).apply()
+    }
+
+    @Synchronized
+    fun remember(context: Context, pairing: Int, host: String, serial: String): Boolean {
+        val current = selection(context) ?: return false
+        if (current.pairing != pairing || (current.serial != null && current.serial != serial)) return false
+        preferences(context).edit().putString(HOST, host).putString(SERIAL, serial).apply()
+        return true
     }
 
     fun isPrivateIpv4(host: String): Boolean {

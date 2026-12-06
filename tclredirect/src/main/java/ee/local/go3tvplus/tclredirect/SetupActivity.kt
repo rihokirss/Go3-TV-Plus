@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.IOException
 import java.util.concurrent.Executors
 
 class SetupActivity : Activity() {
@@ -136,7 +137,7 @@ class SetupActivity : Activity() {
 
     private fun updateYamahaButton() {
         yamahaButton.setText(
-            if (YamahaSettings.host(this) == null) R.string.yamaha_disabled else R.string.yamaha_enabled,
+            if (YamahaSettings.selection(this) == null) R.string.yamaha_disabled else R.string.yamaha_enabled,
         )
     }
 
@@ -148,10 +149,13 @@ class SetupActivity : Activity() {
             setHint(R.string.yamaha_ip_hint)
             setText(preferences.getString(YamahaSettings.HOST, ""))
         }
+        val message = TextView(this).apply { setText(R.string.yamaha_instructions) }
+        val find = Button(this).apply { setText(R.string.yamaha_find) }
         val fields = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), 0, dp(24), 0)
-            addView(TextView(context).apply { setText(R.string.yamaha_instructions) })
+            addView(message)
+            addView(find)
             addView(input)
         }
         val dialog = AlertDialog.Builder(this)
@@ -159,22 +163,70 @@ class SetupActivity : Activity() {
             .setView(fields)
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.yamaha_disable) { _, _ ->
-                preferences.edit().putBoolean(YamahaSettings.ENABLED, false).apply()
+                YamahaSettings.disable(this)
                 updateYamahaButton()
             }
             .setPositiveButton(R.string.yamaha_enable, null)
             .create()
         dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        fun setBusy(busy: Boolean, text: Int) {
+            find.isEnabled = !busy
+            save.isEnabled = !busy
+            input.isEnabled = !busy
+            message.setText(text)
+        }
+        fun pair(receiver: YamahaDiscovery.Receiver) {
+            YamahaSettings.pair(this, receiver)
+            updateYamahaButton()
+            dialog.dismiss()
+        }
+        find.setOnClickListener {
+            setBusy(true, R.string.yamaha_searching)
+            executor.execute {
+                val found = try {
+                    YamahaDiscovery.find(this)
+                } catch (_: IOException) {
+                    emptyList()
+                }
+                runOnUiThread {
+                    if (!dialog.isShowing || isDestroyed) return@runOnUiThread
+                    if (found.isEmpty()) {
+                        setBusy(false, R.string.yamaha_search_empty)
+                    } else {
+                        setBusy(false, R.string.yamaha_instructions)
+                        val labels = found.map { getString(R.string.yamaha_found_label, it.name, it.host) }
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.yamaha_choose)
+                            .setItems(labels.toTypedArray()) { _, index -> pair(found[index]) }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                }
+            }
+        }
+        save.setOnClickListener {
             val host = input.text.toString().trim()
             if (!YamahaSettings.isPrivateIpv4(host)) {
                 input.error = getString(R.string.yamaha_invalid_ip)
                 return@setOnClickListener
             }
-            preferences.edit().putString(YamahaSettings.HOST, host)
-                .putBoolean(YamahaSettings.ENABLED, true).apply()
-            updateYamahaButton()
-            dialog.dismiss()
+            setBusy(true, R.string.yamaha_checking)
+            executor.execute {
+                val serial = try {
+                    YamahaClient(host).serial()
+                } catch (_: IOException) {
+                    null
+                }
+                runOnUiThread {
+                    if (!dialog.isShowing || isDestroyed) return@runOnUiThread
+                    if (serial == null) {
+                        setBusy(false, R.string.yamaha_not_found)
+                    } else {
+                        pair(YamahaDiscovery.Receiver(host, serial, "R-N301"))
+                    }
+                }
+            }
         }
     }
 

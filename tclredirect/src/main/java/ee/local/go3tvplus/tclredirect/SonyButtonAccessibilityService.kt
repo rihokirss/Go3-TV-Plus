@@ -13,8 +13,8 @@ import android.view.accessibility.AccessibilityEvent
 class SonyButtonAccessibilityService : AccessibilityService() {
     private var yamahaPreferences: SharedPreferences? = null
     private var yamaha: YamahaBridge? = null
-    private val yamahaSettingsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        updateYamahaBridge()
+    private val yamahaSettingsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == YamahaSettings.ENABLED || key == YamahaSettings.PAIRING) updateYamahaBridge()
     }
 
     override fun onServiceConnected() {
@@ -32,10 +32,10 @@ class SonyButtonAccessibilityService : AccessibilityService() {
     }
 
     private fun updateYamahaBridge() {
-        val host = YamahaSettings.host(this)
-        if (host == yamaha?.host) return
+        val selection = YamahaSettings.selection(this)
+        if (selection?.pairing == yamaha?.pairing) return
         yamaha?.close()
-        yamaha = host?.let { YamahaBridge(this, it).also(YamahaBridge::start) }
+        yamaha = selection?.let { YamahaBridge(this, it).also(YamahaBridge::start) }
     }
 
     override fun onDestroy() {
