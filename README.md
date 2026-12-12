@@ -215,7 +215,7 @@ Versioonide muudatuste logi on [GitHubi reliiside juures](https://github.com/rih
 
 ## Lähtekoodist ehitamine
 
-Vaja on JDK 17 ja Android SDK 37.
+Vaja on JDK 17 või uuemat ning Android SDK platvorme 37.1 (rakendus) ja 37.0 (nupusuunaja).
 
 ```bash
 ./gradlew testDebugUnitTest packageSideloadApk
