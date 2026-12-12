@@ -73,6 +73,11 @@ ksp {
 }
 
 dependencies {
+    constraints {
+        // Media3 brings in Guava. Keep its Android variant above CVE-2026-102554.
+        implementation("com.google.guava:guava:33.8.0-android")
+    }
+
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
