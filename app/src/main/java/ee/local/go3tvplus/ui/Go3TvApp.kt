@@ -86,7 +86,6 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
@@ -318,8 +317,7 @@ private fun PlayerScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize().focusable(),
             factory = { context ->
-                PlayerView(context).apply {
-                    this.player = player
+                SubtitlePlayerView(context).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
@@ -327,7 +325,11 @@ private fun PlayerScreen(
                     setShutterBackgroundColor(android.graphics.Color.rgb(5, 11, 20))
                 }
             },
-            update = { it.player = player },
+            update = {
+                it.appearance = state.subtitleAppearance
+                it.player = player
+            },
+            onRelease = { it.player = null },
         )
 
         if (!state.videoVisible) {

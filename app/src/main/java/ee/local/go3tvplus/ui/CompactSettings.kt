@@ -1,4 +1,14 @@
+@file:androidx.media3.common.util.UnstableApi
+
 package ee.local.go3tvplus.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.text.Cue
+import androidx.media3.ui.SubtitleView
+import ee.local.go3tvplus.domain.SubtitleBackground
+import ee.local.go3tvplus.domain.SubtitleColor
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -20,17 +30,41 @@ internal fun LanguageSettingsOverlay(state: TvUiState) {
             hint = "Eelistus kehtib kõigil kanalitel ja järelvaatamisel",
             keyHints = listOf("▲▼" to "vali rida", "◀▶" to "muuda", "BACK" to "tagasi"),
         )
+        val style = state.subtitleAppearance
         LanguageSetting.entries.forEachIndexed { index, setting ->
-            val audio = setting == LanguageSetting.AUDIO
-            CompactSettingRow(
-                selected = state.menuIndex == index,
-                title = setting.title,
-                description = if (audio) "Puuduva keele korral kanali vaikimisi heli" else "Näidatakse siis, kui valitud keel on saadaval",
-                value = if (audio) languageLabel(AUDIO_LANGUAGE_OPTIONS, state.audioLanguagePreference)
-                    else languageLabel(SUBTITLE_LANGUAGE_OPTIONS, state.subtitleLanguagePreference),
-                adjustable = true,
-            )
+            val value = when (setting) {
+                LanguageSetting.AUDIO -> languageLabel(AUDIO_LANGUAGE_OPTIONS, state.audioLanguagePreference)
+                LanguageSetting.SUBTITLE -> languageLabel(SUBTITLE_LANGUAGE_OPTIONS, state.subtitleLanguagePreference)
+                LanguageSetting.SIZE -> "${style.sizePercent} %"
+                LanguageSetting.COLOR -> when (style.color) {
+                    SubtitleColor.WHITE -> "Valge"
+                    SubtitleColor.YELLOW -> "Kollane"
+                    SubtitleColor.CYAN -> "Türkiissinine"
+                }
+                LanguageSetting.BACKGROUND -> when (style.background) {
+                    SubtitleBackground.NONE -> "Puudub"
+                    SubtitleBackground.TRANSLUCENT -> "Poolläbipaistev"
+                    SubtitleBackground.BLACK -> "Must"
+                }
+                LanguageSetting.HEIGHT -> style.marginPercent.toString().removeSuffix(".0").replace('.', ',') + " %"
+            }
+            SettingsRow(state.menuIndex == index, verticalPadding = 7.dp) {
+                Text(setting.title, color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Text("‹  $value  ›", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
         }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(80.dp).background(
+                Brush.horizontalGradient(listOf(Color(0xFF26425B), Color(0xFF95AEC0), Color(0xFF42596F))),
+                NavigationStyle.Shape,
+            ),
+            factory = { SubtitleView(it) },
+            update = { view ->
+                view.applyAppearance(style, preview = true)
+                view.setBottomPaddingFraction(style.marginPercent / 100f)
+                view.setCues(listOf(Cue.Builder().setText("Subtiitrite näidis").build()))
+            },
+        )
         Text("Muudatus rakendub kohe ja salvestatakse automaatselt.", color = Go3Colors.TextHint, fontSize = 12.sp)
     }
 }

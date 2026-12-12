@@ -228,6 +228,7 @@ class TvViewModel(
                 it.copy(
                     audioLanguagePreference = playback.audioLanguage,
                     subtitleLanguagePreference = playback.subtitleLanguage,
+                    subtitleAppearance = playback.appearance,
                     showClock = display.showClock,
                     channelInfoSeconds = DisplaySetting.CHANNEL_INFO.valid(display.channelInfoSeconds),
                     seekOverlaySeconds = DisplaySetting.SEEK_OVERLAY.valid(display.seekOverlaySeconds),
@@ -1253,10 +1254,16 @@ class TvViewModel(
         }
         if (keyCode !in CONFIRM_KEYS && keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return false
         val direction = if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
-        val audio = if (LanguageSetting.entries[current.menuIndex] == LanguageSetting.AUDIO)
+        val setting = LanguageSetting.entries[current.menuIndex]
+        current.subtitleAppearance.adjust(setting, direction)?.let { appearance ->
+            mutableState.update { it.copy(subtitleAppearance = appearance) }
+            viewModelScope.launch { preferences.saveSubtitleAppearance(appearance) }
+            return true
+        }
+        val audio = if (setting == LanguageSetting.AUDIO)
             cycleOption(AUDIO_LANGUAGE_OPTIONS.map { it.first }, current.audioLanguagePreference, direction)
         else current.audioLanguagePreference
-        val subtitle = if (LanguageSetting.entries[current.menuIndex] == LanguageSetting.SUBTITLE)
+        val subtitle = if (setting == LanguageSetting.SUBTITLE)
             cycleOption(SUBTITLE_LANGUAGE_OPTIONS.map { it.first }, current.subtitleLanguagePreference, direction)
         else current.subtitleLanguagePreference
         tvPlayer.applyTrackPreferences(audio, subtitle)

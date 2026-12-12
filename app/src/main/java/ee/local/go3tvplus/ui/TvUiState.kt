@@ -1,5 +1,9 @@
 package ee.local.go3tvplus.ui
 
+import ee.local.go3tvplus.domain.SubtitleAppearance
+import ee.local.go3tvplus.domain.SubtitleBackground
+import ee.local.go3tvplus.domain.SubtitleColor
+
 import ee.local.go3tvplus.domain.Channel
 import ee.local.go3tvplus.data.GuideLoadState
 import ee.local.go3tvplus.domain.ProgramWindow
@@ -47,7 +51,16 @@ enum class LocationSetting(val title: String) {
 }
 
 enum class LanguageSetting(val title: String) {
-    AUDIO("Heli keel"), SUBTITLE("Subtiitrid"),
+    AUDIO("Heli keel"), SUBTITLE("Subtiitrite keel"),
+    SIZE("Kirja suurus"), COLOR("Kirja värv"), BACKGROUND("Taust"), HEIGHT("Kõrgus alumisest servast"),
+}
+
+internal fun SubtitleAppearance.adjust(setting: LanguageSetting, direction: Int): SubtitleAppearance? = when (setting) {
+    LanguageSetting.SIZE -> copy(sizePercent = cycleOption(SubtitleAppearance.sizes, sizePercent, direction))
+    LanguageSetting.COLOR -> copy(color = cycleOption(SubtitleColor.entries, color, direction))
+    LanguageSetting.BACKGROUND -> copy(background = cycleOption(SubtitleBackground.entries, background, direction))
+    LanguageSetting.HEIGHT -> copy(marginPercent = cycleOption(SubtitleAppearance.margins, marginPercent, direction))
+    LanguageSetting.AUDIO, LanguageSetting.SUBTITLE -> null
 }
 
 data class SeaSettingsState(
@@ -179,6 +192,7 @@ data class TvUiState(
     val menuIndex: Int = 0,
     val audioLanguagePreference: String = "et",
     val subtitleLanguagePreference: String? = null,
+    val subtitleAppearance: SubtitleAppearance = SubtitleAppearance(),
     val autoplayNext: Boolean = true,
     val showClock: Boolean = false,
     val channelInfoSeconds: Int = 5,

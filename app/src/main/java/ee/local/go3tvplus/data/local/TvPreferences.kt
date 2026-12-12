@@ -1,5 +1,8 @@
 package ee.local.go3tvplus.data.local
 
+import ee.local.go3tvplus.domain.SubtitleAppearance
+import ee.local.go3tvplus.domain.SubtitleBackground
+import ee.local.go3tvplus.domain.SubtitleColor
 import android.content.Context
 import ee.local.go3tvplus.domain.SeaLocationPreferences
 import androidx.datastore.preferences.core.Preferences
@@ -27,6 +30,7 @@ data class ChannelPreference(
 data class PlaybackPreferences(
     val audioLanguage: String,
     val subtitleLanguage: String?,
+    val appearance: SubtitleAppearance,
 )
 
 data class DisplayPreferences(
@@ -51,6 +55,10 @@ class TvPreferences(private val context: Context) {
         val selectedProfile = stringPreferencesKey("selected_profile")
         val preferredAudio = stringPreferencesKey("preferred_audio")
         val preferredSubtitle = stringPreferencesKey("preferred_subtitle")
+        val subtitleSize = intPreferencesKey("subtitle_size_percent")
+        val subtitleColor = stringPreferencesKey("subtitle_color")
+        val subtitleBackground = stringPreferencesKey("subtitle_background")
+        val subtitleMargin = intPreferencesKey("subtitle_margin_per_mille")
         val showClock = booleanPreferencesKey("show_clock")
         val channelInfoSeconds = intPreferencesKey("channel_info_seconds")
         val seekOverlaySeconds = intPreferencesKey("seek_overlay_seconds")
@@ -80,7 +88,23 @@ class TvPreferences(private val context: Context) {
     suspend fun saveSelectedProfile(id: String) = context.tvDataStore.edit { it[Keys.selectedProfile] = id }
 
     suspend fun playbackPreferences(): PlaybackPreferences = snapshot().let {
-        PlaybackPreferences(it[Keys.preferredAudio] ?: "et", it[Keys.preferredSubtitle])
+        val defaults = SubtitleAppearance()
+        PlaybackPreferences(
+            it[Keys.preferredAudio] ?: "et", it[Keys.preferredSubtitle],
+            SubtitleAppearance(
+                sizePercent = it[Keys.subtitleSize]?.takeIf(SubtitleAppearance.sizes::contains) ?: defaults.sizePercent,
+                color = SubtitleColor.entries.find { color -> color.name == it[Keys.subtitleColor] } ?: defaults.color,
+                background = SubtitleBackground.entries.find { bg -> bg.name == it[Keys.subtitleBackground] } ?: defaults.background,
+                marginPercent = it[Keys.subtitleMargin]?.div(10f)?.takeIf(SubtitleAppearance.margins::contains) ?: defaults.marginPercent,
+            ),
+        )
+    }
+
+    suspend fun saveSubtitleAppearance(value: SubtitleAppearance) = context.tvDataStore.edit {
+        it[Keys.subtitleSize] = value.sizePercent
+        it[Keys.subtitleColor] = value.color.name
+        it[Keys.subtitleBackground] = value.background.name
+        it[Keys.subtitleMargin] = (value.marginPercent * 10).toInt()
     }
     suspend fun savePreferredAudio(language: String) = context.tvDataStore.edit { it[Keys.preferredAudio] = language }
     suspend fun savePreferredSubtitle(language: String?) = context.tvDataStore.edit {

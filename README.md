@@ -154,9 +154,16 @@ Numbrid ja kanalivahetusnupud kataloogi taga TV kanalit ei vaheta.
 Ilmateate vaikimisi asukoht on Suurupi. Seda saab muuta menüüst
 `Seaded → Asukohad → Ilmateate asukoht`; asukoha otsing ja prognoos kasutavad Open-Meteo teenust.
 
-Menüüs **Heli ja subtiitrid** valib üles/alla nool rea ning vasak/parem muudab
-keele-eelistust kohe. Valik salvestatakse automaatselt; subtiitrite valik „Väljas”
-lülitab need välja.
+Menüüs **Heli ja subtiitrid** vali üles- ja allanoolega rida ning muuda
+vasaku ja parema noolega keelt, kirja suurust, värvi, tausta või kõrgust.
+Näidistekst muutub kohe. Valikud salvestatakse automaatselt ja kehtivad
+kõigil kanalitel ning järelvaatamisel. Subtiitrite keele valik „Väljas”
+lülitab subtiitrid välja.
+
+Vaikimisi on tekstipõhised subtiitrid valged, musta piirjoonega ja taustata.
+Suurus 100% järgib teleri subtiitrite seadet. Tekst paikneb all keskel,
+alumisest servast vaikimisi 7,5% kõrgusel. Üles paigutatud teksti asukoht,
+kursiiv, rasvane kiri ja allajoonimine säilivad.
 
 **Asukohad** koondab ilma asukoha, bussipeatuse ja mereilma punktid. Mereilmas
 saab valida kaks Ilmateenistuse mõõtejaama. Prognoosipunkti saab vasaku/parema

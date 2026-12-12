@@ -1,9 +1,21 @@
 package ee.local.go3tvplus.ui
 
+import ee.local.go3tvplus.domain.SubtitleAppearance
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SettingsNavigationTest {
+    @Test fun appearanceWrapsAndLeavesLanguageSelectionAlone() {
+        val defaults = SubtitleAppearance()
+        assertEquals(null, defaults.adjust(LanguageSetting.SUBTITLE, 1))
+        assertEquals(null, defaults.adjust(LanguageSetting.AUDIO, -1))
+        for (setting in listOf(LanguageSetting.SIZE, LanguageSetting.COLOR, LanguageSetting.BACKGROUND, LanguageSetting.HEIGHT)) {
+            val changed = requireNotNull(defaults.adjust(setting, -1))
+            assertEquals(defaults, changed.adjust(setting, 1))
+        }
+        assertEquals(150, defaults.copy(sizePercent = 75).adjust(LanguageSetting.SIZE, -1)?.sizePercent)
+    }
+
     @Test fun nestedLocationsReturnOneLevelWithoutLooping() {
         val origin = Overlay.LOCATIONS_SETTINGS
         val sea = SettingsNavigation.parent(Overlay.SEA_STATION_PICKER, origin)
