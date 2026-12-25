@@ -1114,7 +1114,6 @@ private fun AppSettingsOverlay(state: TvUiState) {
         AppSetting.DISPLAY ->
             "Kell ${if (state.showClock) "sees" else "väljas"} • info ${state.channelInfoSeconds} s • kerimine ${state.seekStepSeconds} s"
         AppSetting.LOCATIONS -> "Ilm: ${state.weather.location.name} • peatus: ${state.transit.stop.name} • mereilm"
-        AppSetting.REFRESH_PACKAGE -> "Kontrolli kanalite nimekirja ja vaatamisõigusi uuesti"
         AppSetting.UPDATES -> "Kontrolli Go3 Airi uut versiooni"
     }
     val rows = AppSetting.entries

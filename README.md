@@ -130,8 +130,9 @@ kanalile lülitumise saab lisada kollase ja sinise nupuga.
 
 **Seaded → Ainult minu paketi kanalid** on vaikimisi sees. Vajuta OK, et näha kõiki
 kanaleid. Lukuga kanali valimisel ilmub teade ja senine kanal mängib edasi.
-Rakendus jätab valiku iga profiili jaoks meelde. Pärast tellimuse muutmist vali
-**Seaded → Värskenda kanalipaketti**. Kui õiguste kontroll ebaõnnestub, kasutab
+Rakendus jätab valiku iga profiili jaoks meelde. Käivitamisel ja profiili vahetamisel
+värskendab rakendus kanalite loendit ning kontrollib vaatamisõigusi. Õigusi kontrollitakse
+ka telekava automaatsel värskendamisel. Kui õiguste kontroll ebaõnnestub, kasutab
 rakendus kuni kuue tunni vanust tulemust. Ilma kehtiva tulemuseta on näha kõik kanalid.
 
 Kataloogis kuvatakse vaikimisi konto paketti kuuluv sisu. **Kogu kataloog** näitab

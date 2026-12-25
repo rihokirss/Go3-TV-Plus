@@ -1227,7 +1227,6 @@ class TvViewModel(
                 openSubMenu(Overlay.LOCATIONS_SETTINGS, index = 0)
                 mutableState.update { it.copy(locationsIndex = 0) }
             }
-            AppSetting.REFRESH_PACKAGE -> refreshChannelPackage()
             AppSetting.UPDATES -> updateRequests.trySend(Unit)
         }
     }
@@ -1443,15 +1442,6 @@ class TvViewModel(
             else -> return false
         }
         return true
-    }
-
-    private fun refreshChannelPackage() {
-        val profileId = snapshot.selectedProfileId ?: return
-        viewModelScope.launch {
-            mutableState.update { it.copy(overlay = Overlay.NONE, loading = true, error = null) }
-            refreshPackage(profileId)
-            mutableState.update { it.copy(loading = false) }
-        }
     }
 
     private fun openChannelSettings() {

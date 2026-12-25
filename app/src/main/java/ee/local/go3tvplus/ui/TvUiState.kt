@@ -43,7 +43,6 @@ enum class AppSetting(val title: String) {
     DISPLAY("Vaatamise eelistused"),
     LOCATIONS("Asukohad"),
     PROFILE("Go3 profiil"),
-    REFRESH_PACKAGE("Värskenda kanalipaketti"),
     UPDATES("Rakenduse uuendused"),
 }
 
