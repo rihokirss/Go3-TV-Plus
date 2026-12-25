@@ -27,6 +27,8 @@ interface Go3Gateway {
     suspend fun catalogSeasons(accessToken: String, profileId: String, seriesId: String): List<CatalogSeason> = emptyList()
     suspend fun catalogEpisodes(accessToken: String, profileId: String, seriesId: String, seasonId: String): List<JsonObject> = emptyList()
     suspend fun catalogRights(accessToken: String, profileId: String): CatalogRights = throw Go3Failure.Unavailable("Vaatamisõiguste kontroll ebaõnnestus")
+    suspend fun channelRights(accessToken: String, profileId: String, ids: Set<String>): CatalogRights =
+        catalogRights(accessToken, profileId)
     suspend fun catalogHistory(accessToken: String, profileId: String): List<CatalogHistoryRecord> = throw Go3Failure.Unavailable("Go3 vaatamisjärg ei ole saadaval")
     suspend fun saveCatalogHistory(accessToken: String, profileId: String, contentId: String, positionMs: Long) { throw Go3Failure.Unavailable("Go3 vaatamisjärge ei saanud salvestada") }
     suspend fun prolongPlayback(accessToken: String, playbackSessionId: String)

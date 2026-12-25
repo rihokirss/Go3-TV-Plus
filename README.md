@@ -82,7 +82,7 @@ Luba teleris arendaja valikud ja Wireless debugging, ühenda arvuti teleriga nin
 
 ```bash
 adb connect TELERI_IP:ADB_PORT
-adb install -r Go3-Air-0.5.5.apk
+adb install -r Go3-Air-0.5.6.apk
 ```
 
 `-r` uuendab olemasolevat rakendust ja jätab sidumise ning seaded alles. Kui Android kuvab `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, on sama paketiga rakendus allkirjastatud teise võtmega. Vana rakenduse eemaldamine lahendab konflikti, kuid kustutab selle kohalikud seaded ja konto sidumise.
@@ -127,6 +127,12 @@ Minu nimekiri, Seaded**. Filmide ja seriaalide valik avaneb kohalikust vahemälu
 ning värskeneb lehekaupa. TV jätkab sirvimise taga mängimist. Saatekava sisaldab
 tavapäraseid saateid ja järelvaatamist; tulevase saate meeldetuletuse või
 kanalile lülitumise saab lisada kollase ja sinise nupuga.
+
+**Seaded → Ainult minu paketi kanalid** on vaikimisi sees. Vajuta OK, et näha kõiki
+kanaleid. Lukuga kanali valimisel ilmub teade ja senine kanal mängib edasi.
+Rakendus jätab valiku iga profiili jaoks meelde. Pärast tellimuse muutmist vali
+**Seaded → Värskenda kanalipaketti**. Kui õiguste kontroll ebaõnnestub, kasutab
+rakendus kuni kuue tunni vanust tulemust. Ilma kehtiva tulemuseta on näha kõik kanalid.
 
 Kataloogis kuvatakse vaikimisi konto paketti kuuluv sisu. **Kogu kataloog** näitab
 ka lukustatud ja kontrollimata õigusega teoseid eraldi tähisega. Otsing toetab
@@ -208,7 +214,7 @@ Versioonide muudatuste logi on [GitHubi reliiside juures](https://github.com/rih
 ## Teadaolevad piirangud
 
 - Go3 API ei ole avalik ning teenuse muudatus võib ajutiselt sidumise, EPG või taasesituse katki teha.
-- Näha ja mängida saab ainult kasutaja Go3 paketis olevaid kanaleid ning saateid.
+- Kanalite ja saadete taasesitus eeldab Go3 vaatamisõigust.
 - Go3 seadme- ja samaaegsete striimide piirangud kehtivad ka selles rakenduses.
 - Widevine'i, geoblokki, paketipiiranguid ega muid teenuse kaitseid ei murta.
 - Mõne saate järelvaatamine sõltub Go3 õigustest ja sellest, kas teenus annab toimiva catch-up kirje.

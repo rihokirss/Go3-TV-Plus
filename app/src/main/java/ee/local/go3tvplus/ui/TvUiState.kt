@@ -38,6 +38,7 @@ enum class Overlay(val returnsToParent: Boolean = false) {
 /** Seadete pealoendi read; järjekord on ka menüü järjekord. */
 enum class AppSetting(val title: String) {
     CHANNELS("Kanalid"),
+    PACKAGE_ONLY("Ainult minu paketi kanalid"),
     LANGUAGES("Heli ja subtiitrid"),
     DISPLAY("Vaatamise eelistused"),
     LOCATIONS("Asukohad"),
@@ -176,6 +177,8 @@ data class TvUiState(
     val profiles: List<Profile> = emptyList(),
     val selectedProfileId: String? = null,
     val channels: List<Channel> = emptyList(),
+    val packageOnly: Boolean = true,
+    val rightsKnown: Boolean = false,
     val programsByChannel: Map<String, List<Program>> = emptyMap(),
     val currentChannelId: String? = null,
     val overlay: Overlay = Overlay.NONE,

@@ -653,7 +653,7 @@ private fun ChannelRail(state: TvUiState) {
                 ) {
                     Text("${channel.number}", color = if (selected) Color.White else Go3Colors.TextFaint, fontSize = 18.sp, modifier = Modifier.width(42.dp))
                     Column {
-                        Text(channel.name, color = Color.White, fontSize = 21.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                        Text(channel.displayName, color = Color.White, fontSize = 21.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                         Text(now?.title ?: "Saatekava puudub", color = if (selected) Color.White else Go3Colors.TextSecondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -937,7 +937,7 @@ private fun GuideChannelRow(
                 textAlign = TextAlign.Center,
             )
             Text(
-                channel.name,
+                channel.displayName,
                 modifier = Modifier.padding(start = 9.dp).weight(1f),
                 color = if (selectedChannel) Color.White else Go3Colors.TextSecondary,
                 fontSize = 15.sp,
@@ -1104,12 +1104,17 @@ private fun GuideTimelineCanvas(
 private fun AppSettingsOverlay(state: TvUiState) {
     fun subtitle(setting: AppSetting): String = when (setting) {
         AppSetting.PROFILE -> state.profiles.firstOrNull { it.id == state.selectedProfileId }?.name ?: "Praegune Go3 profiil"
+        AppSetting.PACKAGE_ONLY -> when {
+            !state.rightsKnown -> "Vaatamisõigused kontrollimata"
+            state.packageOnly -> "Näitan ${state.channels.size} kanalit"
+            else -> "Kõik ${state.channels.size} kanalit • lukuga kanalid ei kuulu paketti"
+        }
         AppSetting.CHANNELS -> "Lemmikud, numbrid ja järjekord"
         AppSetting.LANGUAGES -> "Heli: ${languageLabel(AUDIO_LANGUAGE_OPTIONS, state.audioLanguagePreference)} • subtiitrid: ${languageLabel(SUBTITLE_LANGUAGE_OPTIONS, state.subtitleLanguagePreference)}"
         AppSetting.DISPLAY ->
             "Kell ${if (state.showClock) "sees" else "väljas"} • info ${state.channelInfoSeconds} s • kerimine ${state.seekStepSeconds} s"
         AppSetting.LOCATIONS -> "Ilm: ${state.weather.location.name} • peatus: ${state.transit.stop.name} • mereilm"
-        AppSetting.REFRESH_PACKAGE -> "Kontrolli Go3 tellimust ja peidetud kanaleid uuesti"
+        AppSetting.REFRESH_PACKAGE -> "Kontrolli kanalite nimekirja ja vaatamisõigusi uuesti"
         AppSetting.UPDATES -> "Kontrolli Go3 Airi uut versiooni"
     }
     val rows = AppSetting.entries
@@ -1146,7 +1151,11 @@ private fun AppSettingsOverlay(state: TvUiState) {
                             Text(setting.title, color = Color.White, fontSize = 18.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold)
                             Text(subtitle(setting), color = if (selected) Color.White else Go3Colors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("›", color = if (selected) Color.White else Go3Colors.TextFaint, fontSize = 30.sp)
+                        if (setting == AppSetting.PACKAGE_ONLY) {
+                            Text(if (state.packageOnly) "Sees" else "Väljas", color = Color.White, fontSize = 18.sp)
+                        } else {
+                            Text("›", color = if (selected) Color.White else Go3Colors.TextFaint, fontSize = 30.sp)
+                        }
                     }
                 }
             }
@@ -2058,7 +2067,7 @@ private fun TonightProgramRow(
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
-                "${entry.channel.number} ${entry.channel.name}",
+                "${entry.channel.number} ${entry.channel.displayName}",
                 color = Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -2358,7 +2367,7 @@ private fun ChannelSettingsOverlay(state: TvUiState) {
             val selected = index == selectedIndex
             SettingsRow(selected, verticalPadding = 10.dp) {
                 Text("${channel.number}", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(70.dp))
-                Text(channel.name, color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                Text(channel.displayName, color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
                 Text(if (channel.id in state.favoriteChannelIds) "★ Lemmik" else "☆", color = if (channel.id in state.favoriteChannelIds) Go3Colors.Favorite else Go3Colors.TextSecondary, fontSize = 18.sp)
             }
         }
@@ -2436,3 +2445,5 @@ private fun formatProgramDuration(totalMinutes: Long): String {
         else -> "$hours h $remainingMinutes min"
     }
 }
+
+private val Channel.displayName: String get() = if (entitled) name else "🔒 $name"

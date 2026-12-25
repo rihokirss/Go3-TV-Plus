@@ -51,13 +51,17 @@ class TvRepository(
 
     suspend fun profiles(): List<Profile> = gateway.profiles(auth.accessToken())
 
-    suspend fun refresh(profileId: String) {
+    suspend fun channelRights(profileId: String, ids: Set<String>) = withContext(Dispatchers.IO) {
+        gateway.channelRights(auth.accessToken(), profileId, ids)
+    }
+
+    suspend fun refresh(profileId: String, onChannels: (List<Channel>) -> Unit = {}) {
         guideRefresh.prepareProfile(profileId)
         val token = auth.accessToken()
         val freshChannels = try {
             withTransientRetry(listOf(1_000L, 3_000L, 7_000L)) {
                 withContext(Dispatchers.Default) {
-                    gateway.channels(token, profileId).filter(Channel::entitled)
+                    gateway.channels(token, profileId)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -69,6 +73,7 @@ class TvRepository(
             dao.clearChannels()
             dao.replaceChannels(freshChannels.mapIndexed { index, channel -> channel.toEntity(index) })
         }
+        onChannels(freshChannels)
         refreshPrograms(profileId)
     }
 

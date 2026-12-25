@@ -46,7 +46,7 @@ data class ProgramEntity(
 
 @Dao
 interface TvDao {
-    @Query("SELECT * FROM channels WHERE entitled = 1 ORDER BY sortOrder")
+    @Query("SELECT * FROM channels ORDER BY sortOrder")
     fun observeChannels(): Flow<List<ChannelEntity>>
 
     /** Tabelis hoitakse ainult vahemikku, mida värskendus ise pügab, seega aken on tabel ise. */

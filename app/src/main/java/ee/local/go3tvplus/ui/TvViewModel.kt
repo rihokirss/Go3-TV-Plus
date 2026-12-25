@@ -18,6 +18,7 @@ import ee.local.go3tvplus.data.local.ChannelPreference
 import ee.local.go3tvplus.data.local.ScheduledProgramAction
 import ee.local.go3tvplus.data.local.TvPreferences
 import ee.local.go3tvplus.domain.Channel
+import ee.local.go3tvplus.domain.ChannelPackage
 import ee.local.go3tvplus.domain.SeaLocationPreferences
 import ee.local.go3tvplus.domain.DeviceAuthState
 import ee.local.go3tvplus.domain.Go3Failure
@@ -277,35 +278,10 @@ class TvViewModel(
         viewModelScope.launch {
             // Channels alone drive the first tune, so playback never waits for
             // the (much heavier) programme indexing below.
-            repository.channels.conflate().collect { rawChannels ->
-                val profileId = snapshot.selectedProfileId
-                val hiddenChannelIds = profileId?.let { preferences.hiddenChannels(it) }.orEmpty()
-                val availableRawChannels = rawChannels.filterNot { it.id in hiddenChannelIds }
-                val saved = preferences.channelPreferences(availableRawChannels.map(Channel::id))
-                val channels = availableRawChannels.mapIndexed { index, channel ->
-                    channel.copy(serverNumber = saved[channel.id]?.number ?: channel.serverNumber ?: index + 1)
-                }.sortedBy(Channel::number)
-                val availableIds = channels.mapTo(mutableSetOf(), Channel::id)
-                val favoriteIds = saved.values.filter(ChannelPreference::favorite)
-                    .map(ChannelPreference::channelId).filterTo(mutableSetOf()) { it in availableIds }
-                mutableState.update {
-                    val selectedChannelId = it.visibleChannels.getOrNull(it.guideChannelIndex)?.id
-                    val selectedProgram = it.selectedScheduleProgram
-                    val updated = it.copy(
-                        channels = channels,
-                        favoriteChannelIds = favoriteIds,
-                        favoritesOnly = it.favoritesOnly && favoriteIds.isNotEmpty(),
-                    )
-                    if (it.overlay != Overlay.GUIDE) return@update updated
-                    val guideChannels = updated.visibleChannels
-                    val channelIndex = guideChannels.indexOfFirst { channel -> channel.id == selectedChannelId }
-                        .takeIf { index -> index >= 0 } ?: it.guideChannelIndex.coerceIn(0, guideChannels.lastIndex.coerceAtLeast(0))
-                    val programIndex = updated.programsFor(guideChannels.getOrNull(channelIndex)?.id)
-                        .indexOfFirst { program -> program.id == selectedProgram?.id }
-                        .takeIf { index -> index >= 0 } ?: guideProgramIndexAt(guideChannels, channelIndex, it.guideAnchor ?: Instant.now())
-                    keepGuideSelectionVisible(updated.copy(guideChannelIndex = channelIndex, guideProgramIndex = programIndex))
-                }
-                tuneInitialChannelIfNeeded()
+            state.map { it.selectedProfileId }.distinctUntilChanged().collectLatest { profile ->
+                if (profile == null) return@collectLatest
+                combine(repository.channels, preferences.channelPackage(profile)) { rows, filter -> rows to filter }
+                    .collect { (rows, filter) -> publishChannels(profile, rows, filter) }
             }
         }
         viewModelScope.launch {
@@ -337,16 +313,76 @@ class TvViewModel(
         }
     }
 
+    private var allChannels = emptyList<Channel>()
+    private var allFavorites = emptySet<String>()
+
+    private suspend fun publishChannels(profile: String, raw: List<Channel>, filter: ChannelPackage) {
+        val saved = preferences.channelPreferences(raw.map(Channel::id))
+        if (profile != snapshot.selectedProfileId) return
+        val now = System.currentTimeMillis()
+        allChannels = filter.applyTo(raw, now).mapIndexed { index, channel ->
+            channel.copy(serverNumber = saved[channel.id]?.number ?: channel.serverNumber ?: index + 1)
+        }.sortedBy(Channel::number)
+        allFavorites = saved.values.filter(ChannelPreference::favorite).mapTo(mutableSetOf(), ChannelPreference::channelId)
+        val channels = if (filter.onlyMine) allChannels.filter(Channel::entitled) else allChannels
+        val availableIds = channels.mapTo(mutableSetOf(), Channel::id)
+        val favoriteIds = saved.values.filter(ChannelPreference::favorite)
+            .map(ChannelPreference::channelId).filterTo(mutableSetOf()) { it in availableIds }
+        mutableState.update {
+            val selectedChannelId = it.visibleChannels.getOrNull(it.guideChannelIndex)?.id
+            val selectedProgram = it.selectedScheduleProgram
+            val updated = it.copy(
+                channels = channels,
+                packageOnly = filter.onlyMine,
+                rightsKnown = filter.isFresh(now),
+                railIndex = it.railIndex.coerceAtMost(channels.lastIndex.coerceAtLeast(0)),
+                menuIndex = if (it.overlay == Overlay.CHANNEL_SETTINGS)
+                    it.menuIndex.coerceAtMost(channels.lastIndex.coerceAtLeast(0)) else it.menuIndex,
+                favoriteChannelIds = favoriteIds,
+                favoritesOnly = it.favoritesOnly && favoriteIds.isNotEmpty(),
+            )
+            if (it.overlay != Overlay.GUIDE) return@update updated
+            val guideChannels = updated.visibleChannels
+            val channelIndex = guideChannels.indexOfFirst { channel -> channel.id == selectedChannelId }
+                .takeIf { index -> index >= 0 } ?: it.guideChannelIndex.coerceIn(0, guideChannels.lastIndex.coerceAtLeast(0))
+            val programIndex = updated.programsFor(guideChannels.getOrNull(channelIndex)?.id)
+                .indexOfFirst { program -> program.id == selectedProgram?.id }
+                .takeIf { index -> index >= 0 } ?: guideProgramIndexAt(guideChannels, channelIndex, it.guideAnchor ?: Instant.now())
+            keepGuideSelectionVisible(updated.copy(guideChannelIndex = channelIndex, guideProgramIndex = programIndex))
+        }
+        tuneInitialChannelIfNeeded()
+    }
+
+    private var rightsJob: Job? = null
+    private fun refreshChannelRights(profile: String, channels: List<Channel>) {
+        if (snapshot.isDemo || snapshot.selectedProfileId != profile || channels.isEmpty()) return
+        rightsJob?.cancel()
+        rightsJob = viewModelScope.launch {
+            try {
+                val ids = channels.mapTo(mutableSetOf(), Channel::id)
+                val rights = repository.channelRights(profile, ids)
+                preferences.saveChannelRights(profile, ChannelPackage.deadlines(ids, rights.ids), rights.checkedAt)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (snapshot.selectedProfileId == profile) {
+                    publishChannels(profile, repository.channels.first(), preferences.channelPackage(profile).first())
+                    showNotice("Kanalite vaatamisõigusi ei saanud värskendada")
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- startup
 
     private suspend fun tuneInitialChannelIfNeeded() {
         val current = snapshot
         if (current.selectedProfileId == null || current.currentChannelId != null) return
-        if (current.channels.isEmpty() || tuneJob?.isActive == true) return
+        if (current.channels.none(Channel::entitled) || tuneJob?.isActive == true) return
         val preferred = preferences.lastChannel()
-        val channel = current.channels.firstOrNull { it.id == preferred }
-            ?: current.channels.firstOrNull { it.id in current.favoriteChannelIds }
-            ?: current.channels.first()
+        val channel = current.channels.firstOrNull { it.entitled && it.id == preferred }
+            ?: current.channels.firstOrNull { it.entitled && it.id in current.favoriteChannelIds }
+            ?: current.channels.first(Channel::entitled)
         tune(channel)
     }
 
@@ -432,7 +468,7 @@ class TvViewModel(
     /** Laeb kanalid ja telekava; vead näidatakse ainult siis, kui vahemälust pole midagi näidata või [errorsOnlyWhenEmpty] on väljas. */
     private suspend fun refreshPackage(profileId: String, errorsOnlyWhenEmpty: Boolean = false) {
         try {
-            repository.refresh(profileId)
+            repository.refresh(profileId) { refreshChannelRights(profileId, it) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -448,6 +484,7 @@ class TvViewModel(
         if (guide.loading) return
         val last = guide.lastCompletedAt
         if (guide.failure == null && last != null && Duration.between(last, Instant.now()) < GUIDE_REFRESH_INTERVAL) return
+        refreshChannelRights(profileId, repository.channels.first())
         runCatching { repository.refreshPrograms(profileId) }
             .onFailure { if (it is Go3Failure.Authentication) showError(it) }
     }
@@ -1181,6 +1218,9 @@ class TvViewModel(
         when (AppSetting.entries[snapshot.appSettingsIndex]) {
             AppSetting.PROFILE -> openProfileSettings()
             AppSetting.CHANNELS -> openChannelSettings()
+            AppSetting.PACKAGE_ONLY -> snapshot.selectedProfileId?.let { profile ->
+                viewModelScope.launch { preferences.toggleChannelPackage(profile) }
+            }
             AppSetting.LANGUAGES -> openSubMenu(Overlay.LANGUAGE_SETTINGS, index = 0)
             AppSetting.DISPLAY -> openSubMenu(Overlay.DISPLAY_SETTINGS, index = 0)
             AppSetting.LOCATIONS -> {
@@ -1409,7 +1449,6 @@ class TvViewModel(
         val profileId = snapshot.selectedProfileId ?: return
         viewModelScope.launch {
             mutableState.update { it.copy(overlay = Overlay.NONE, loading = true, error = null) }
-            preferences.clearHiddenChannels(profileId)
             refreshPackage(profileId)
             mutableState.update { it.copy(loading = false) }
         }
@@ -1443,6 +1482,7 @@ class TvViewModel(
         viewModelScope.launch {
             runCatching { preferences.saveChannelPreferences(listOf(ChannelPreference(channel.id, channel.number, favorite))) }
                 .onSuccess {
+                    allFavorites = if (favorite) allFavorites + channel.id else allFavorites - channel.id
                     mutableState.update { current ->
                         val favorites = current.favoriteChannelIds.toMutableSet().apply {
                             if (favorite) add(channel.id) else remove(channel.id)
@@ -1460,22 +1500,23 @@ class TvViewModel(
 
     private fun assignChannelNumber(channel: Channel, targetNumber: Int) {
         val current = snapshot
-        val existing = current.channels.associate { it.id to it.number }
+        val existing = allChannels.associate { it.id to it.number }
         val assignments = ChannelNumberResolver.assignWithShift(existing, channel.id, targetNumber)
         if (assignments == null) {
             mutableState.update { it.copy(error = "Kanalinumber peab olema vahemikus 1–999") }
             return
         }
-        val channelPreferences = current.channels.map { item ->
+        val channelPreferences = allChannels.map { item ->
             ChannelPreference(
                 channelId = item.id,
                 number = assignments[item.id] ?: item.number,
-                favorite = item.id in current.favoriteChannelIds,
+                favorite = item.id in allFavorites,
             )
         }
-        val updatedChannels = current.channels
+        allChannels = allChannels
             .map { item -> item.copy(serverNumber = assignments[item.id] ?: item.serverNumber) }
             .sortedBy(Channel::number)
+        val updatedChannels = if (current.packageOnly) allChannels.filter(Channel::entitled) else allChannels
         mutableState.update {
             it.copy(
                 channels = updatedChannels,
@@ -1793,6 +1834,10 @@ class TvViewModel(
         resetPlaybackRetry: Boolean = true,
     ) {
         val profileId = snapshot.selectedProfileId ?: return
+        if (!channel.entitled) {
+            showNotice("${channel.name} ei kuulu sinu paketti")
+            return
+        }
         if (pendingSeekOverlayChannelId != null && pendingSeekOverlayChannelId != channel.id) {
             pendingSeekOverlayChannelId = null
         }
@@ -1847,7 +1892,7 @@ class TvViewModel(
                 if (generation == tuneGeneration) {
                     if (pendingSeekOverlayChannelId == channel.id) pendingSeekOverlayChannelId = null
                     if (error is Go3Failure.NotEntitled) {
-                        hideUnavailableChannel(profileId, channel)
+                        showNotice("${channel.name} ei kuulu sinu paketti")
                     } else {
                         showError(error)
                     }
@@ -1881,26 +1926,6 @@ class TvViewModel(
             }
         }
         throw lastUnavailable ?: Go3Failure.Unavailable("Go3 ühendus ei taastunud")
-    }
-
-    private suspend fun hideUnavailableChannel(profileId: String, channel: Channel) {
-        preferences.hideChannel(profileId, channel.id)
-        val current = snapshot
-        val removedIndex = current.channels.indexOfFirst { it.id == channel.id }.coerceAtLeast(0)
-        val remainingChannels = current.channels.filterNot { it.id == channel.id }
-        val remainingFavorites = current.favoriteChannelIds - channel.id
-        mutableState.value = current.copy(
-            channels = remainingChannels,
-            programsByChannel = current.programsByChannel - channel.id,
-            favoriteChannelIds = remainingFavorites,
-            favoritesOnly = current.favoritesOnly && remainingFavorites.isNotEmpty(),
-            currentChannelId = current.currentChannelId.takeUnless { it == channel.id },
-            overlay = Overlay.NONE,
-            error = null,
-        )
-        val fallback = remainingChannels.getOrNull(removedIndex.coerceAtMost(remainingChannels.lastIndex))
-            ?: remainingChannels.firstOrNull()
-        if (fallback != null) viewModelScope.launch { tune(fallback) }
     }
 
     private fun playCatchup(program: Program) {

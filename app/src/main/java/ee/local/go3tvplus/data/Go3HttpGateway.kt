@@ -174,7 +174,6 @@ class Go3HttpGateway(context: Context) : Go3Gateway {
                     name = item.string("title") ?: "Kanal $id",
                     logoUrl = item.obj("images")?.imageUrl() ?: item.obj("logos")?.imageUrl(),
                     serverNumber = item.int("channelNumber"),
-                    entitled = true,
                 )
             }
         }
@@ -421,7 +420,13 @@ class Go3HttpGateway(context: Context) : Go3Gateway {
         executeJson(request("products/vods/serials/$seriesId/seasons/$seasonId/episodes", token = accessToken, profileId = profileId,
             query = listOf("tier" to tier))).asArray().mapNotNull { it as? JsonObject }
 
-    override suspend fun catalogRights(accessToken: String, profileId: String): CatalogRights {
+    override suspend fun catalogRights(accessToken: String, profileId: String): CatalogRights =
+        readRights(accessToken, profileId, null)
+
+    override suspend fun channelRights(accessToken: String, profileId: String, ids: Set<String>): CatalogRights =
+        readRights(accessToken, profileId, ids)
+
+    private suspend fun readRights(accessToken: String, profileId: String, ids: Set<String>?): CatalogRights {
         val raw = executeRaw(request("subscribers/products/available/till", token = accessToken, profileId = profileId))
         if (raw.code !in 200..299) throw failure(raw)
         val rights = LinkedHashMap<String, Long?>()
@@ -443,7 +448,8 @@ class Go3HttpGateway(context: Context) : Go3Gateway {
                         }
                         reader.endObject()
                     } else id = reader.nextString()
-                    rights[id ?: throw IOException("Missing entitlement id")] = till
+                    val productId = id ?: throw IOException("Missing entitlement id")
+                    if (ids == null || productId in ids) rights[productId] = till
                 }
                 reader.endArray()
             }

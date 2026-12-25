@@ -13,6 +13,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.datastore.preferences.core.longPreferencesKey
+import ee.local.go3tvplus.domain.ChannelPackage
 import ee.local.go3tvplus.domain.DEFAULT_MURASTE_STOP
 import ee.local.go3tvplus.domain.DEFAULT_WEATHER_LOCATION
 import ee.local.go3tvplus.domain.TransitStopPlatform
@@ -160,25 +164,30 @@ class TvPreferences(private val context: Context) {
         it[Keys.scheduledProgramActions] = actions.mapTo(mutableSetOf(), ::encodeScheduledProgramAction)
     }
 
-    suspend fun hiddenChannels(profileId: String): Set<String> {
-        val key = hiddenChannelsKey(profileId)
-        val stored = snapshot()[key].orEmpty()
-        val now = System.currentTimeMillis()
-        val activeEntries = stored.filterTo(mutableSetOf()) { entry ->
-            val hiddenAt = entry.substringAfterLast('|', missingDelimiterValue = "").toLongOrNull()
-            hiddenAt != null && now - hiddenAt < HIDDEN_CHANNEL_TTL_MS
-        }
-        if (activeEntries != stored) context.tvDataStore.edit { it[key] = activeEntries }
-        return activeEntries.mapTo(mutableSetOf()) { it.substringBeforeLast('|') }
+    private fun packageOnlyKey(profile: String) = booleanPreferencesKey("package_only.$profile")
+    private fun rightsKey(profile: String) = stringSetPreferencesKey("channel_rights.$profile")
+    private fun checkedKey(profile: String) = longPreferencesKey("channel_checked.$profile")
+
+    fun channelPackage(profile: String) = context.tvDataStore.data.map { prefs ->
+        ChannelPackage(
+            onlyMine = prefs[packageOnlyKey(profile)] ?: true,
+            checkedAt = prefs[checkedKey(profile)] ?: 0L,
+            until = prefs[rightsKey(profile)].orEmpty().associate {
+                it.substringBeforeLast('|') to it.substringAfterLast('|').toLong()
+            },
+        )
+    }.distinctUntilChanged()
+
+    suspend fun toggleChannelPackage(profile: String) = context.tvDataStore.edit {
+        val key = packageOnlyKey(profile)
+        it[key] = !(it[key] ?: true)
     }
 
-    suspend fun hideChannel(profileId: String, channelId: String) = context.tvDataStore.edit { preferences ->
-        val key = hiddenChannelsKey(profileId)
-        val withoutChannel = preferences[key].orEmpty().filterNot { it.substringBeforeLast('|') == channelId }
-        preferences[key] = (withoutChannel + "$channelId|${System.currentTimeMillis()}").toSet()
+    suspend fun saveChannelRights(profile: String, until: Map<String, Long>, checkedAt: Long) = context.tvDataStore.edit {
+        it[checkedKey(profile)] = checkedAt
+        it[rightsKey(profile)] = until.mapTo(mutableSetOf()) { (id, end) -> "$id|$end" }
+        it.remove(stringSetPreferencesKey("hidden_channels.$profile"))
     }
-
-    suspend fun clearHiddenChannels(profileId: String) = context.tvDataStore.edit { it.remove(hiddenChannelsKey(profileId)) }
 
     suspend fun channelPreferences(channelIds: List<String>): Map<String, ChannelPreference> {
         val prefs = snapshot()
@@ -202,8 +211,6 @@ class TvPreferences(private val context: Context) {
             }
         }
     }
-
-    private fun hiddenChannelsKey(profileId: String) = stringSetPreferencesKey("hidden_channels.$profileId")
 }
 
 private fun encodeTransitPlatform(platform: TransitStopPlatform): String = listOf(
@@ -243,5 +250,3 @@ internal fun decodeScheduledProgramAction(value: String): ScheduledProgramAction
         autoTune = parts[4] == "1",
     ).takeIf { it.reminder || it.autoTune }
 }
-
-private const val HIDDEN_CHANNEL_TTL_MS = 6 * 60 * 60 * 1_000L
