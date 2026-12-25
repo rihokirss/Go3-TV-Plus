@@ -3,8 +3,8 @@ buildscript {
     dependencies {
         constraints {
             classpath("com.google.guava:guava:33.8.0-jre")
-            classpath("org.apache.commons:commons-lang3:3.18.0")
-            classpath("org.bitbucket.b_c:jose4j:0.9.6")
+            classpath("org.apache.commons:commons-lang3:3.22.0")
+            classpath("org.bitbucket.b_c:jose4j:0.9.7")
             classpath("org.jdom:jdom2:2.0.6.1")
             classpath("org.bouncycastle:bcpkix-jdk18on:1.87")
             classpath("org.bouncycastle:bcprov-jdk18on:1.87")
@@ -16,5 +16,5 @@ buildscript {
 plugins {
     id("com.android.application") version "9.5.3" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
-    id("com.google.devtools.ksp") version "2.3.15" apply false
+    id("com.google.devtools.ksp") version "2.3.16" apply false
 }
